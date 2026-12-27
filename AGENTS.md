@@ -263,7 +263,7 @@ When a screenshot is parsed, prices and shares are extracted and saved to `portf
   - `middleware.ts` protects all routes via the Auth.js `authorized` callback.
   - Unauthenticated users are redirected to `/signin`.
   - `/api/auth/*` routes are excluded from the middleware matcher so NextAuth's own API endpoints (session, providers, callback, etc.) are not intercepted.
-  - Required `ALLOWED_EMAIL` env var (comma-separated) restricts login to the listed Google accounts (single-user gate). If unset, nobody can sign in (fail closed).
+  - Optional `ALLOWED_EMAIL` env var restricts login to a single Google account (single-user gate). If unset, any Google account can sign in.
 - **Output:** Authenticated session with user avatar/name in the top bar; dropdown menu with navigation links
 - **Location:** Per-page header (`UserMenuMolecule` dropdown in `DashboardPage`, `/rules`, and `/predictions` pages). The `/signin` page has no header.
 
@@ -417,7 +417,7 @@ AUTH_SECRET=your_auth_secret
 AUTH_GOOGLE_ID=your_google_oauth_client_id
 AUTH_GOOGLE_SECRET=your_google_oauth_client_secret
 
-# Required — Google account(s) allowed to sign in (comma-separated); unset = nobody
+# Optional — restrict login to a single Google account (recommended)
 ALLOWED_EMAIL=your_email@gmail.com
 # Optional — app base URL (auto-detected on Vercel, set for local dev)
 NEXTAUTH_URL=http://localhost:3000

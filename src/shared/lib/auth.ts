@@ -1,23 +1,17 @@
 // src/shared/lib/auth.ts
 // Auth.js v5 configuration — server-only module.
-// Google OAuth provider with a required single-user gate via ALLOWED_EMAIL.
+// Google OAuth provider with optional single-user gate via ALLOWED_EMAIL.
 
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
-import { isEmailAllowed, parseAllowedEmails } from "./authGate";
 
 /**
- * Allowed emails for the single-user gate (comma-separated ALLOWED_EMAIL).
- * Required: if unset or empty, nobody can log in (fail closed).
+ * Allowed email for the single-user gate.
+ * If set, only this Google account can log in.
+ * If unset, any Google account is accepted (still OAuth-gated).
  */
-const ALLOWED_EMAILS = parseAllowedEmails(process.env.ALLOWED_EMAIL);
-
-if (ALLOWED_EMAILS.length === 0) {
-  console.error(
-    "[auth] ALLOWED_EMAIL is not set — all sign-ins will be denied. " +
-      "Set ALLOWED_EMAIL to your Google account email.",
-  );
-}
+const ALLOWED_EMAILS =
+  process.env.ALLOWED_EMAIL?.split(",").map((e) => e.trim()) ?? [];
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
   trustHost: true,
@@ -32,11 +26,12 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     /**
-     * Single-user gate: allow only emails listed in ALLOWED_EMAIL.
-     * An empty list denies everyone.
+     * Single-user gate: deny login if ALLOWED_EMAIL is set and the
+     * authenticated email doesn't match.
      */
     signIn({ user }) {
-      return isEmailAllowed(user.email, ALLOWED_EMAILS);
+      if (ALLOWED_EMAILS.length === 0) return true;
+      return ALLOWED_EMAILS.includes(user.email ?? "");
     },
     /**
      * Route protection: require authentication for all protected routes.
