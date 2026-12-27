@@ -26,3 +26,9 @@ export type {
   PortfolioAnalysis,
   RebalanceThresholds,
 } from "./model/etfTypes";
+export {
+  allocationRequestSchema,
+  MAX_CONTRIBUTION,
+  portfolioInputSchema,
+} from "./model/etfSchemas";
+export type { AllocationRequest } from "./model/etfSchemas";

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   getPortfolioRules,
+  portfolioRuleInputSchema,
   savePortfolioRule,
 } from "@/entities/portfolio";
 import { runMigrations } from "@/shared/lib/migrations";
@@ -20,19 +21,27 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Некорректный JSON в запросе" },
+      { status: 400 },
+    );
+  }
+
+  const parsed = portfolioRuleInputSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Некорректное правило" },
+      { status: 400 },
+    );
+  }
+
   try {
     await runMigrations();
-    const body = await req.json();
-    const { symbol, name, targetWeight, price } = body;
-
-    if (!symbol || typeof targetWeight !== "number") {
-      return NextResponse.json(
-        { error: "symbol and targetWeight are required" },
-        { status: 400 },
-      );
-    }
-
-    await savePortfolioRule({ symbol, name, targetWeight, price });
+    await savePortfolioRule(parsed.data);
     const rules = await getPortfolioRules();
 
     return NextResponse.json({ rules });
