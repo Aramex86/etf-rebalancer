@@ -21,7 +21,10 @@ export async function savePortfolioRule(
   });
 
   if (!response.ok) {
-    throw new Error("Failed to save portfolio rule");
+    const data = (await response.json().catch(() => null)) as {
+      error?: string;
+    } | null;
+    throw new Error(data?.error ?? "Failed to save portfolio rule");
   }
 
   const data = await response.json();

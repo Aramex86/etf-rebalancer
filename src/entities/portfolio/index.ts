@@ -21,3 +21,5 @@ export type {
   CsvParseResult,
   CsvParseWarning,
 } from "./model/parseCsvStatement";
+export { portfolioRuleInputSchema } from "./model/portfolioRuleSchema";
+export type { PortfolioRuleInput } from "./model/portfolioRuleSchema";

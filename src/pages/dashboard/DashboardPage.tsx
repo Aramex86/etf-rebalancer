@@ -7,6 +7,8 @@ import {
   applyPortfolioPrices,
   CalculateAllocationFeature,
   calculateAllocation,
+  getCashValue,
+  getInvestedValue,
 } from "@/features/calculate-allocation";
 import { fetchPortfolioRules } from "@/features/portfolio-rules";
 import {
@@ -35,6 +37,7 @@ function PortfolioPositionsContent({
   const pricedPortfolio = portfolio
     ? applyPortfolioPrices(portfolio, rulePrices)
     : null;
+  const investedValue = pricedPortfolio ? getInvestedValue(pricedPortfolio) : 0;
 
   // Compute projected weights after deposit allocation
   const projectedWeights = useMemo(() => {
@@ -47,7 +50,8 @@ function PortfolioPositionsContent({
       targetAllocations,
     );
 
-    const totalAfter = pricedPortfolio.totalValue + depositAmount;
+    // Weights are measured against ETF holdings only (cash excluded).
+    const totalAfter = getInvestedValue(pricedPortfolio) + depositAmount;
     const weights: Record<string, number> = {};
 
     // Non-rebalanced ETFs: value stays the same, but weight drops
@@ -86,10 +90,7 @@ function PortfolioPositionsContent({
       }}
     >
       {Object.entries(pricedPortfolio!.positions).map(([symbol, value]) => {
-        const currentWeight =
-          pricedPortfolio!.totalValue > 0
-            ? value / pricedPortfolio!.totalValue
-            : 0;
+        const currentWeight = investedValue > 0 ? value / investedValue : 0;
         const target = targetAllocations[symbol] || 0;
         const price = pricedPortfolio!.prices?.[symbol];
         const shares = pricedPortfolio!.shares?.[symbol];
@@ -270,6 +271,9 @@ export default function DashboardPage() {
                 }}
               >
                 ${portfolio?.totalValue?.toLocaleString() || "0"}
+                {portfolio && getCashValue(portfolio) > 0
+                  ? ` · наличные $${getCashValue(portfolio).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+                  : ""}
               </span>
             </div>
 

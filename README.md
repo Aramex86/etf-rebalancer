@@ -212,6 +212,16 @@ Unique constraint on `(symbol, date)`.
 6. Prefer new money over selling (tax efficiency)
 7. Continue buying during market downturns (don't catch the bottom)
 
+## Tests
+
+```bash
+npm test          # unit tests (Vitest)
+npm run typecheck # TypeScript
+npm run lint      # ESLint
+```
+
+CI runs all three on every pull request (`.github/workflows/ci.yml`).
+
 ## Build
 
 ```bash

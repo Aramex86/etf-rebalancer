@@ -25,6 +25,7 @@ export function CalculateAllocationFeature({
   const [recommendations, setRecommendations] = useState<ETFRecommendation[]>(
     [],
   );
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <div style={{ width: "100%", minWidth: "0" }}>
@@ -33,13 +34,37 @@ export function CalculateAllocationFeature({
         onAmountChange={(value) => {
           onAmountChange(value);
           setRecommendations([]);
+          setError(null);
         }}
         onCalculate={async () => {
-          const recs = await calculateAllocationFeature(amount, portfolio);
-          setRecommendations(recs);
-          onCalculate?.();
+          try {
+            setError(null);
+            const recs = await calculateAllocationFeature(amount, portfolio);
+            setRecommendations(recs);
+            onCalculate?.();
+          } catch (err) {
+            setRecommendations([]);
+            setError(
+              err instanceof Error && err.message
+                ? err.message
+                : "Не удалось рассчитать распределение",
+            );
+          }
         }}
       />
+
+      {error && (
+        <CardAtom>
+          <p
+            style={{
+              color: colors.danger[700],
+              fontFamily: typography.fontFamily.sans.join(", "),
+            }}
+          >
+            ⚠️ {error}
+          </p>
+        </CardAtom>
+      )}
 
       {recommendations.length > 0 && (
         <CardAtom variant="success">

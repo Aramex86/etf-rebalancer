@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { getLatestPortfolioSnapshot } from "@/entities/portfolio";
 import {
+  allocationRequestSchema,
   applyPortfolioPrices,
   calculateAllocation,
+  getCashValue,
   getEffectiveTargetAllocations,
   getEffectivePrices,
+  getInvestedValue,
+  validateTargetAllocations,
   CURRENT_PORTFOLIO,
 } from "@/entities/etf";
+import type { ETFPortfolio, ETFRecommendation } from "@/entities/etf";
 import {
   getWatchlistBySymbol,
   fetchPriceHistory,
@@ -100,44 +105,80 @@ async function fetchEtfMarketData(
   }
 }
 
+/** User-facing message when the AI part fails; the numbers are still valid. */
+const EXPLANATION_UNAVAILABLE =
+  "AI-объяснение сейчас недоступно. Расчёт выше актуален.";
+
 export async function POST(req: Request) {
+  let body: unknown;
   try {
-    const { portfolio: clientPortfolio, contribution } = await req.json();
+    body = await req.json();
+  } catch {
+    return NextResponse.json(
+      { error: "Некорректный JSON в запросе" },
+      { status: 400 },
+    );
+  }
 
-    // Получаем портфель (из запроса, БД или хардкод)
-    let portfolio = clientPortfolio;
-    if (!portfolio) {
-      const snapshot = await getLatestPortfolioSnapshot();
-      if (snapshot) {
-        portfolio = {
-          totalValue: snapshot.totalValue,
-          positions: snapshot.positions,
-          prices: snapshot.prices,
-          shares: snapshot.shares,
-        };
-      }
-    }
-    if (!portfolio) {
-      portfolio = CURRENT_PORTFOLIO;
+  const parsed = allocationRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Некорректный запрос" },
+      { status: 400 },
+    );
+  }
+  const { contribution, portfolio: clientPortfolio } = parsed.data;
+
+  // 1. Deterministic calculation — must not depend on AI or market data.
+  let portfolio: ETFPortfolio;
+  let targetAllocations: Record<string, number>;
+  let recommendations: ETFRecommendation[];
+  try {
+    portfolio = clientPortfolio ?? (await loadSnapshotPortfolio());
+
+    targetAllocations = await getEffectiveTargetAllocations();
+    const targetError = validateTargetAllocations(targetAllocations);
+    if (targetError) {
+      return NextResponse.json({ error: targetError }, { status: 422 });
     }
 
-    // Расчёт напрямую (без Mastra Tool)
-    const targetAllocations = await getEffectiveTargetAllocations();
     const prices = await getEffectivePrices();
     portfolio = applyPortfolioPrices(portfolio, prices);
-    const recommendations = calculateAllocation(
+    recommendations = calculateAllocation(
       portfolio,
       contribution,
       prices,
       targetAllocations,
     );
-
-    const totalAllocated = recommendations.reduce(
-      (sum, r) => sum + r.amount,
-      0,
+  } catch (error) {
+    console.error("Allocation calculation failed:", error);
+    return NextResponse.json(
+      { error: "Не удалось рассчитать распределение" },
+      { status: 500 },
     );
-    const summary = `Распределено $${totalAllocated.toFixed(2)} из $${contribution}`;
+  }
 
+  const totalAllocated = recommendations.reduce((sum, r) => sum + r.amount, 0);
+  const summary = `Распределено $${totalAllocated.toFixed(2)} из $${contribution}`;
+  const toolResults = [
+    {
+      tool: "calculate_allocation",
+      result: {
+        recommendations: recommendations.map((rec) => ({
+          symbol: rec.symbol,
+          amount: rec.amount,
+          shares: rec.shares,
+          currentWeight: rec.currentWeight,
+          targetWeight: rec.target,
+          reason: `${rec.symbol}: текущая доля ${(rec.currentWeight * 100).toFixed(1)}%, цель ${(rec.target * 100).toFixed(0)}%`,
+        })),
+        summary,
+      },
+    },
+  ];
+
+  // 2. AI explanation — optional; a failure here keeps the calculation.
+  try {
     // Fetch real-time market data for all ETFs in the portfolio (from Yahoo).
     const portfolioSymbols = Object.keys(portfolio.positions);
     const marketDataResults = await Promise.all(
@@ -148,7 +189,6 @@ export async function POST(req: Request) {
       if (md) marketData.set(md.symbol, md);
     }
 
-    // AI объяснение через прямой fetch к Ollama Cloud
     const explanation = await fetchExplanation(
       portfolio,
       contribution,
@@ -157,36 +197,31 @@ export async function POST(req: Request) {
       marketData,
     );
 
-    return NextResponse.json({
-      explanation,
-      toolResults: [
-        {
-          tool: "calculate_allocation",
-          result: {
-            recommendations: recommendations.map((rec) => ({
-              symbol: rec.symbol,
-              amount: rec.amount,
-              shares: rec.shares,
-              currentWeight: rec.currentWeight,
-              targetWeight: rec.target,
-              reason: `${rec.symbol}: текущая доля ${(rec.currentWeight * 100).toFixed(1)}%, цель ${(rec.target * 100).toFixed(0)}%`,
-            })),
-            summary,
-          },
-        },
-      ],
-    });
+    return NextResponse.json({ explanation, toolResults });
   } catch (error) {
-    console.error("Chat error:", error);
-    return NextResponse.json(
-      { explanation: "⚠️ Не удалось получить объяснение от AI" },
-      { status: 200 },
-    );
+    console.error("AI explanation failed:", error);
+    return NextResponse.json({
+      explanation: null,
+      explanationError: EXPLANATION_UNAVAILABLE,
+      toolResults,
+    });
   }
 }
 
+/** Latest DB snapshot, or the hardcoded fallback when there is none. */
+async function loadSnapshotPortfolio(): Promise<ETFPortfolio> {
+  const snapshot = await getLatestPortfolioSnapshot();
+  if (!snapshot) return CURRENT_PORTFOLIO;
+  return {
+    totalValue: snapshot.totalValue,
+    positions: snapshot.positions,
+    prices: snapshot.prices,
+    shares: snapshot.shares,
+  };
+}
+
 async function fetchExplanation(
-  portfolio: { totalValue: number; positions: Record<string, number> },
+  portfolio: ETFPortfolio,
   contribution: number,
   recommendations: Array<{
     symbol: string;
@@ -209,11 +244,13 @@ async function fetchExplanation(
     )
     .join("\n");
 
-  // Compute deviations for all ETFs (including those not receiving new money)
+  // Compute deviations for all ETFs (including those not receiving new money).
+  // Weights are measured against ETF holdings only (cash excluded).
+  const investedValue = getInvestedValue(portfolio);
+  const cashValue = getCashValue(portfolio);
   const allDeviations = Object.entries(portfolio.positions)
     .map(([symbol, value]) => {
-      const currentWeight =
-        portfolio.totalValue > 0 ? value / portfolio.totalValue : 0;
+      const currentWeight = investedValue > 0 ? value / investedValue : 0;
       const target = targetAllocations[symbol] ?? 0;
       const deviation = currentWeight - target;
       const direction =
@@ -279,6 +316,8 @@ async function fetchExplanation(
   const prompt = `Ты персональный финансовый аналитик для ETF-портфеля на Interactive Brokers.
 
 ## Текущий портфель ($${portfolio.totalValue.toLocaleString()})
+
+В ETF: $${investedValue.toLocaleString()}${cashValue > 0 ? `; наличные на счёте: $${cashValue.toLocaleString()} (не входят в расчёт долей)` : ""}
 
 ${positionsText}
 

@@ -18,10 +18,19 @@ export async function fetchExplanation({
     }),
   });
 
+  const data = (await response.json().catch(() => null)) as {
+    explanation?: string | null;
+    explanationError?: string;
+    error?: string;
+  } | null;
+
   if (!response.ok) {
-    throw new Error("Failed to fetch AI explanation");
+    throw new Error(data?.error ?? "Не удалось получить объяснение");
   }
 
-  const data = await response.json();
-  return data.explanation || "";
+  if (!data?.explanation) {
+    throw new Error(data?.explanationError ?? "AI-объяснение недоступно");
+  }
+
+  return data.explanation;
 }
