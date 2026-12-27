@@ -48,7 +48,8 @@ AUTH_SECRET=your_auth_secret
 AUTH_GOOGLE_ID=your_google_oauth_client_id
 AUTH_GOOGLE_SECRET=your_google_oauth_secret
 
-# Optional — restrict login to a single Google account
+# Required — Google account(s) allowed to sign in (comma-separated).
+# If unset, nobody can sign in.
 ALLOWED_EMAIL=your_email@gmail.com
 
 # Optional — Prediction Agent tuning (defaults shown)
@@ -212,6 +213,16 @@ Unique constraint on `(symbol, date)`.
 6. Prefer new money over selling (tax efficiency)
 7. Continue buying during market downturns (don't catch the bottom)
 
+## Tests
+
+```bash
+npm test          # unit tests (Vitest)
+npm run typecheck # TypeScript
+npm run lint      # ESLint
+```
+
+CI runs all three on every pull request (`.github/workflows/ci.yml`).
+
 ## Build
 
 ```bash
@@ -230,6 +241,6 @@ npm run build
 
 - No real money transactions — advisory only
 - No IB API integration — manual screenshot upload
-- Single user — no authentication in MVP
+- Single user — Google sign-in restricted by `ALLOWED_EMAIL`
 - Russian language UI; code and comments in English
 - `pg` driver is server-only; client components never import it directly
