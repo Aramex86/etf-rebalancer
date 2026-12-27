@@ -1,5 +1,6 @@
 // src/app/api/parse-portfolio-csv/route.ts
 // Parse IB Activity Statement CSV → save snapshot + update rule prices
+// + save the money journal (deposits, trades, dividends, fees)
 
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -7,6 +8,8 @@ import {
   savePortfolioSnapshot,
   updatePortfolioRulePrices,
 } from "@/entities/portfolio";
+import { parseLedger, saveLedger } from "@/entities/ledger";
+import { runMigrations } from "@/shared/lib/migrations";
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,10 +52,31 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // 📒 Save the money journal; rows already stored are skipped.
+    await runMigrations();
+    const ledger = parseLedger(csv);
+    const saved = await saveLedger(ledger);
+    console.log(
+      "[parse-portfolio-csv] Journal:",
+      `${saved.cashFlowsAdded}/${ledger.cashFlows.length} cash flows,`,
+      `${saved.tradesAdded}/${ledger.trades.length} trades added`,
+    );
+
     return NextResponse.json({
       portfolio,
       warnings,
       unknownSymbols,
+      ledger: {
+        cashFlowsFound: ledger.cashFlows.length,
+        cashFlowsAdded: saved.cashFlowsAdded,
+        tradesFound: ledger.trades.length,
+        tradesAdded: saved.tradesAdded,
+        depositsFound: ledger.cashFlows.filter((f) => f.type === "deposit")
+          .length,
+        dividendsFound: ledger.cashFlows.filter((f) => f.type === "dividend")
+          .length,
+        warnings: ledger.warnings.map((w) => w.message),
+      },
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (error: any) {

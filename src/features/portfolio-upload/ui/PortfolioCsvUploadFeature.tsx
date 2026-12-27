@@ -286,6 +286,39 @@ export function PortfolioCsvUploadFeature({
         </div>
       )}
 
+      {/* Money journal */}
+      {csvResponse?.ledger && (
+        <div
+          style={{
+            marginTop: spacing[3],
+            padding: spacing[3],
+            backgroundColor: colors.neutral[50],
+            border: `1px solid ${colors.neutral[200]}`,
+            borderRadius: radius.md,
+            color: colors.neutral[700],
+            fontSize: typography.fontSize.sm,
+            fontFamily: typography.fontFamily.sans.join(", "),
+          }}
+        >
+          <div>
+            📒 Журнал: добавлено {csvResponse.ledger.cashFlowsAdded} из{" "}
+            {csvResponse.ledger.cashFlowsFound} денежных операций (взносов в
+            выписке: {csvResponse.ledger.depositsFound}, дивидендов:{" "}
+            {csvResponse.ledger.dividendsFound}) и{" "}
+            {csvResponse.ledger.tradesAdded} из{" "}
+            {csvResponse.ledger.tradesFound} сделок.
+          </div>
+          {csvResponse.ledger.cashFlowsFound + csvResponse.ledger.tradesFound >
+            0 &&
+            csvResponse.ledger.cashFlowsAdded +
+              csvResponse.ledger.tradesAdded ===
+              0 && <div>Все операции из этой выписки уже были в журнале.</div>}
+          {csvResponse.ledger.warnings.map((message, i) => (
+            <div key={i}>⚠️ {message}</div>
+          ))}
+        </div>
+      )}
+
       {/* Preview table */}
       {csvResponse && previewRows.length > 0 && (
         <div
