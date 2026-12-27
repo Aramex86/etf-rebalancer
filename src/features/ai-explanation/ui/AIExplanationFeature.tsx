@@ -36,7 +36,13 @@ export function AIExplanationFeature({
       })
       .catch((error) => {
         console.error(error);
-        if (!cancelled) setExplanation("⚠️ Ошибка при получении объяснения");
+        if (!cancelled) {
+          const message =
+            error instanceof Error && error.message
+              ? error.message
+              : "Ошибка при получении объяснения";
+          setExplanation(`⚠️ ${message}`);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
