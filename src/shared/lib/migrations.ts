@@ -216,4 +216,43 @@ export async function runMigrations() {
       UNIQUE(date)
     );
   `);
+
+  // ── Money journal (from IB statements) ────────────────────────────────────
+
+  await query(`
+    CREATE TABLE IF NOT EXISTS cash_flows (
+      id SERIAL PRIMARY KEY,
+      flow_date DATE NOT NULL,
+      flow_type TEXT NOT NULL CHECK (flow_type IN ('deposit','withdrawal','dividend','withholding_tax','fee','interest')),
+      amount DECIMAL(14,4) NOT NULL,
+      currency TEXT NOT NULL,
+      symbol TEXT,
+      description TEXT,
+      source_key TEXT NOT NULL UNIQUE,
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_cash_flows_date ON cash_flows (flow_date);
+  `);
+
+  await query(`
+    CREATE TABLE IF NOT EXISTS trades (
+      id SERIAL PRIMARY KEY,
+      trade_date DATE NOT NULL,
+      symbol TEXT NOT NULL,
+      quantity DECIMAL(14,4) NOT NULL,
+      price DECIMAL(14,6) NOT NULL,
+      proceeds DECIMAL(14,4) NOT NULL,
+      commission DECIMAL(14,4) NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL,
+      source_key TEXT NOT NULL UNIQUE,
+      created_at TIMESTAMP DEFAULT NOW()
+    );
+  `);
+
+  await query(`
+    CREATE INDEX IF NOT EXISTS idx_trades_date ON trades (trade_date);
+  `);
 }

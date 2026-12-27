@@ -10,10 +10,22 @@ export interface CsvParseWarning {
   message: string;
 }
 
+/** What the upload added to the money journal. */
+export interface CsvLedgerResult {
+  cashFlowsFound: number;
+  cashFlowsAdded: number;
+  tradesFound: number;
+  tradesAdded: number;
+  depositsFound: number;
+  dividendsFound: number;
+  warnings: string[];
+}
+
 export interface CsvParseResponse {
   portfolio: ParsedPortfolio;
   warnings: CsvParseWarning[];
   unknownSymbols: string[];
+  ledger?: CsvLedgerResult;
 }
 
 /**

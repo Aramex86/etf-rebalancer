@@ -1,0 +1,36 @@
+Statement,Header,Field Name,Field Value
+Statement,Data,BrokerName,Interactive Brokers Ireland Limited
+Statement,Data,Title,Activity Statement
+Statement,Data,Period,"January 1, 2025 - March 31, 2025"
+Net Asset Value,Header,Asset Class,Prior Total,Current Long,Current Short,Current Total,Change
+Net Asset Value,Data,Cash ,0,1141.70,0,1141.70,1141.70
+Net Asset Value,Data,Stock,0,2950.40,0,2950.40,2950.40
+Net Asset Value,Data,Total,0,4092.10,0,4092.10,4092.10
+Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Cost Basis,Close Price,Value,Unrealized P/L,Code
+Open Positions,Data,Summary,Stocks,USD,SWRD,40,1,50.10,2004.00,52.00,2080.00,76.00,
+Open Positions,Data,Summary,Stocks,USD,GLDM,10,1,80.00,800.00,87.04,870.40,70.40,
+Open Positions,Total,,Stocks,USD,,,,,2804.00,,2950.40,146.40,
+Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,C. Price,Proceeds,Comm/Fee,Basis,Realized P/L,MTM P/L,Code
+Trades,Data,Order,Stocks,USD,SWRD,"2025-01-16, 10:01:12",20,50.00,50.20,-1000.00,-1.25,1001.25,0,4.00,O
+Trades,Data,Order,Stocks,USD,GLDM,"2025-01-16, 10:02:40",10,80.00,80.10,-800.00,-1.25,801.25,0,1.00,O
+Trades,Data,Order,Stocks,USD,SWRD,"2025-02-17, 10:05:00",20,50.20,50.30,-1004.00,-1.25,1005.25,0,2.00,O
+Trades,SubTotal,,Stocks,USD,SWRD,,40,,,-2004.00,-2.50,2006.50,0,6.00,
+Trades,Total,,Stocks,USD,,,,,,-2804.00,-3.75,2807.75,0,7.00,
+Deposits & Withdrawals,Header,Currency,Settle Date,Description,Amount
+Deposits & Withdrawals,Data,USD,2025-01-15,Electronic Fund Transfer,2000
+Deposits & Withdrawals,Data,USD,2025-02-14,Electronic Fund Transfer,1000
+Deposits & Withdrawals,Data,USD,2025-03-14,Electronic Fund Transfer,1000
+Deposits & Withdrawals,Data,USD,2025-03-20,Disbursement Initiated by Account Holder,-50
+Deposits & Withdrawals,Data,Total,,,3950
+Dividends,Header,Currency,Date,Description,Amount
+Dividends,Data,USD,2025-03-25,GLDM(US98149E3036) Cash Dividend USD 0.10 per Share (Ordinary Dividend),1.00
+Dividends,Data,Total,,,1.00
+Withholding Tax,Header,Currency,Date,Description,Amount,Code
+Withholding Tax,Data,USD,2025-03-25,GLDM(US98149E3036) Cash Dividend USD 0.10 per Share - US Tax,-0.30,
+Withholding Tax,Data,Total,,,-0.30,
+Fees,Header,Subtitle,Currency,Date,Description,Amount
+Fees,Data,Other Fees,USD,2025-03-03,Market data fee,-1.50
+Fees,Data,Total,,,,-1.50
+Interest,Header,Currency,Date,Description,Amount
+Interest,Data,USD,2025-03-04,USD Credit Interest for Feb-2025,0.25
+Interest,Data,Total,,,0.25
