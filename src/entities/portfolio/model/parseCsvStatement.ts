@@ -2,6 +2,11 @@
 // Parse IB Activity Statement CSV (RU + EN locales) into portfolio snapshot
 
 import type { ParsedPortfolio } from "./parseScreenshotTool";
+import {
+  findColumnIndex,
+  parseCsvLine,
+  parseLocalizedNumber,
+} from "@/shared/lib/ibCsv";
 
 /** Section headers in both Russian and English */
 const SECTION_HEADERS = {
@@ -36,38 +41,6 @@ export interface CsvParseResult {
   warnings: CsvParseWarning[];
   /** Unknown symbols found in the CSV (not in KNOWN_SYMBOLS) */
   unknownSymbols: string[];
-}
-
-/**
- * Minimal CSV line parser — handles quoted fields with commas inside.
- * @internal
- */
-function parseCsvLine(line: string): string[] {
-  const fields: string[] = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i];
-
-    if (char === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        // Escaped quote ""
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (char === "," && !inQuotes) {
-      fields.push(current.trim());
-      current = "";
-    } else {
-      current += char;
-    }
-  }
-
-  fields.push(current.trim());
-  return fields;
 }
 
 /** Check if a section name matches any of the localized variants */
@@ -122,68 +95,6 @@ function findSectionStart(
 /** Check if asset class is a stock/ETF */
 function isStockAsset(assetClass: string): boolean {
   return !assetClass || ["Акции", "Stocks"].includes(assetClass);
-}
-
-/**
- * Parse IB number formats such as 12 358,32, 12,358.32, and 12358.32.
- */
-function parseLocalizedNumber(
-  value: string,
-  preferDecimal = false,
-): number | null {
-  const normalized = value
-    .replace(/[\s\u00a0\u202f']/g, "")
-    .replace(/[^\d,.-]/g, "");
-  if (!normalized || normalized === "-") return null;
-
-  const lastComma = normalized.lastIndexOf(",");
-  const lastDot = normalized.lastIndexOf(".");
-  const lastSeparator = Math.max(lastComma, lastDot);
-  let numeric = normalized;
-
-  if (lastSeparator >= 0) {
-    const separator = normalized[lastSeparator];
-    const trailingDigits = normalized.length - lastSeparator - 1;
-    const groups = normalized.split(separator);
-    const isThousandsGrouping =
-      !preferDecimal &&
-      trailingDigits === 3 &&
-      groups[0].replace("-", "").length >= 1 &&
-      groups[0].replace("-", "").length <= 3 &&
-      groups.slice(1).every((group) => group.length === 3);
-
-    if (!isThousandsGrouping) {
-      numeric =
-        normalized.slice(0, lastSeparator).replace(/[,.]/g, "") +
-        "." +
-        normalized.slice(lastSeparator + 1).replace(/[,.]/g, "");
-    } else {
-      numeric = normalized.replace(/[,.]/g, "");
-    }
-  }
-
-  const parsed = Number(numeric);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function normalizeColumnName(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-zа-яё]/g, "");
-}
-
-function findColumnIndex(
-  headers: string[],
-  aliases: readonly string[],
-  fallback: number,
-): number {
-  const normalizedAliases = aliases.map(normalizeColumnName);
-  const index = headers.findIndex((header) =>
-    normalizedAliases.includes(normalizeColumnName(header)),
-  );
-  return index === -1 ? fallback : index;
 }
 
 /** Validate and parse numeric fields from a position row */
