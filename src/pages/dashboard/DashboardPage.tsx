@@ -11,6 +11,7 @@ import {
   getInvestedValue,
 } from "@/features/calculate-allocation";
 import { fetchPortfolioRules } from "@/features/portfolio-rules";
+import { PerformanceFeature } from "@/features/performance";
 import {
   fetchPortfolioSnapshot,
   ParsedPortfolio,
@@ -285,6 +286,8 @@ export default function DashboardPage() {
               depositAmount={amount}
             />
           </CardAtom>
+
+          <PerformanceFeature refreshKey={portfolio} />
         </div>
       </main>
     </div>

@@ -116,6 +116,8 @@ curl -X POST http://localhost:3000/api/init-watchlist
 | POST   | `/api/predictions`        | Run prediction pipeline for all watchlist ETFs         |
 | GET    | `/api/predictions`        | Latest predictions per symbol with accuracy stats      |
 | POST   | `/api/predictions/verify` | Verify past predictions against actual prices          |
+| POST   | `/api/parse-portfolio-csv` | Parse IB CSV: snapshot + money journal (deduplicated) |
+| GET    | `/api/performance`        | Contributions breakdown, XIRR and TWR from the journal |
 
 ## Architecture (FSAA)
 
@@ -201,6 +203,41 @@ Unique constraint on `(symbol, date)`.
 | `mape`                     | DECIMAL(8,4)       | Mean Absolute Percentage Error        |
 | `verified_at`              | TIMESTAMP          | Verification timestamp                |
 | `created_at`               | TIMESTAMP          | Prediction creation time              |
+
+### `cash_flows`
+
+Money movements from IB Activity Statements (CSV upload). `source_key` is unique, so re-uploading the same or an overlapping statement adds nothing twice.
+
+| Column        | Type          | Description                                                                  |
+| ------------- | ------------- | ---------------------------------------------------------------------------- |
+| `flow_date`   | DATE          | Settle date                                                                  |
+| `flow_type`   | TEXT          | `deposit`, `withdrawal`, `dividend`, `withholding_tax`, `fee`, `interest`    |
+| `amount`      | DECIMAL(14,4) | Signed amount as in the statement                                            |
+| `currency`    | TEXT          | Currency code                                                                |
+| `symbol`      | TEXT          | Ticker for dividends and withholding tax (from the description)              |
+| `description` | TEXT          | Statement description                                                        |
+| `source_key`  | TEXT UNIQUE   | Deduplication key                                                            |
+
+### `trades`
+
+| Column       | Type          | Description                               |
+| ------------ | ------------- | ----------------------------------------- |
+| `trade_date` | DATE          | Trade date                                |
+| `symbol`     | TEXT          | Ticker                                    |
+| `quantity`   | DECIMAL(14,4) | Shares (> 0 buy, < 0 sell)                |
+| `price`      | DECIMAL(14,6) | Trade price                               |
+| `proceeds`   | DECIMAL(14,4) | Signed cash effect without commission     |
+| `commission` | DECIMAL(14,4) | Signed commission                         |
+| `currency`   | TEXT          | Currency code                             |
+| `source_key` | TEXT UNIQUE   | Deduplication key                         |
+
+## Returns
+
+`/api/performance` measures the account up to the latest portfolio snapshot:
+
+- **XIRR** — annualized money-weighted return of your deposits and withdrawals.
+- **TWR** — time-weighted return of the strategy; sub-periods between deposits are valued from the journal and Yahoo daily closes. Computed only when the share counts rebuilt from trades match the latest snapshot (complete journal), and for the last 3 years of history.
+- Only flows in the base currency (USD) are counted; other currencies are reported as a warning.
 
 ## Rebalancing Rules
 
