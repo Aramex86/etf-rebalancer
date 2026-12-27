@@ -3,7 +3,9 @@ import {
   calculateAllocation,
   CURRENT_PORTFOLIO,
   ETFRecommendation,
+  getCashValue,
   getEffectiveTargetAllocations,
+  getInvestedValue,
 } from "@/entities/etf";
 import { ETFPortfolio, ETFPrices } from "@/entities/etf/model/etfTypes";
 
@@ -40,4 +42,9 @@ export async function calculateAllocationFeature(
   );
 }
 
-export { applyPortfolioPrices, calculateAllocation };
+export {
+  applyPortfolioPrices,
+  calculateAllocation,
+  getCashValue,
+  getInvestedValue,
+};

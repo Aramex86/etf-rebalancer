@@ -14,7 +14,11 @@ import { CardAtom } from "@/shared/atoms/CardAtom";
 import { ButtonAtom } from "@/shared/atoms/ButtonAtom";
 import { colors, radius, spacing, typography } from "@/shared/ui/tokens";
 import { useIsMobile } from "@/shared/lib/useMediaQuery";
-import { applyPortfolioPrices } from "@/features/calculate-allocation";
+import {
+  applyPortfolioPrices,
+  getCashValue,
+  getInvestedValue,
+} from "@/features/calculate-allocation";
 
 function PortfolioPositionsContent({
   loading,
@@ -40,6 +44,8 @@ function PortfolioPositionsContent({
   }
 
   const pricedPortfolio = applyPortfolioPrices(portfolio, rulePrices);
+  // Weights are measured against ETF holdings only (cash excluded).
+  const investedValue = getInvestedValue(pricedPortfolio);
 
   return (
     <div
@@ -50,10 +56,7 @@ function PortfolioPositionsContent({
       }}
     >
       {Object.entries(pricedPortfolio.positions).map(([symbol, value]) => {
-        const currentWeight =
-          pricedPortfolio.totalValue > 0
-            ? value / pricedPortfolio.totalValue
-            : 0;
+        const currentWeight = investedValue > 0 ? value / investedValue : 0;
         const target = targetAllocations[symbol] || 0;
         const price = pricedPortfolio.prices?.[symbol];
         const shares = pricedPortfolio.shares?.[symbol];
@@ -279,6 +282,9 @@ export default function RulesPage() {
                 }}
               >
                 ${portfolio?.totalValue?.toLocaleString() || "0"}
+                {portfolio && getCashValue(portfolio) > 0
+                  ? ` · наличные $${getCashValue(portfolio).toLocaleString(undefined, { maximumFractionDigits: 2 })}`
+                  : ""}
               </span>
             </div>
 

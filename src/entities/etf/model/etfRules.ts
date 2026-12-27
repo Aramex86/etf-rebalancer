@@ -80,6 +80,58 @@ export const REBALANCE_THRESHOLDS = {
   action: predictionConfig.rebalance.action,
 };
 
+/** Allowed gap between the sum of target weights and 100%. */
+export const TARGET_SUM_TOLERANCE = 0.001;
+
+/**
+ * Value held in ETF positions — the base for every weight calculation.
+ *
+ * `portfolio.totalValue` can include cash (e.g. IB NAV), which would make
+ * every ETF look underweight. Weights must be measured against the invested
+ * part only.
+ */
+export function getInvestedValue(portfolio: ETFPortfolio): number {
+  return Object.values(portfolio.positions).reduce(
+    (sum, value) => (Number.isFinite(value) && value > 0 ? sum + value : sum),
+    0,
+  );
+}
+
+/**
+ * Cash (or any other non-ETF value) included in `portfolio.totalValue`.
+ * Returns 0 when the total is not larger than the invested value.
+ */
+export function getCashValue(portfolio: ETFPortfolio): number {
+  const cash = portfolio.totalValue - getInvestedValue(portfolio);
+  return Number.isFinite(cash) && cash > 0.005 ? cash : 0;
+}
+
+/**
+ * Check that target weights are valid fractions that sum to 100%.
+ * Returns a Russian error message for the UI, or null when valid.
+ */
+export function validateTargetAllocations(
+  targetAllocations: Record<string, number>,
+): string | null {
+  const entries = Object.entries(targetAllocations);
+  if (entries.length === 0) {
+    return "Целевые доли не заданы";
+  }
+
+  for (const [symbol, weight] of entries) {
+    if (!Number.isFinite(weight) || weight < 0 || weight > 1) {
+      return `Некорректная целевая доля для ${symbol}`;
+    }
+  }
+
+  const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
+  if (Math.abs(total - 1) > TARGET_SUM_TOLERANCE) {
+    return `Сумма целевых долей должна быть 100%. Сейчас: ${(total * 100).toFixed(1)}%`;
+  }
+
+  return null;
+}
+
 export function getRebalanceStatus(
   deviation: number,
 ): "ignore" | "consider" | "action" {
@@ -166,7 +218,13 @@ export function calculateAllocation(
   targetAllocations: Record<string, number> = TARGET_ALLOCATIONS,
   minInvestment: number = MIN_INVESTMENT,
 ): ETFRecommendation[] {
-  const totalAfter = portfolio.totalValue + contribution;
+  if (!Number.isFinite(contribution) || contribution <= 0) {
+    return [];
+  }
+
+  // Weights are measured against ETF holdings only — cash is excluded.
+  const investedValue = getInvestedValue(portfolio);
+  const totalAfter = investedValue + contribution;
   const recommendations: ETFRecommendation[] = [];
   let remaining = contribution;
 
@@ -174,7 +232,7 @@ export function calculateAllocation(
     .map(([symbol, target]) => {
       const currentValue = portfolio.positions[symbol] || 0;
       const currentWeight =
-        portfolio.totalValue > 0 ? currentValue / portfolio.totalValue : 0;
+        investedValue > 0 ? currentValue / investedValue : 0;
       const deviation = currentWeight - target;
       return { symbol, target, currentWeight, deviation, currentValue };
     })
@@ -220,10 +278,11 @@ export function analyzePortfolio(
   portfolio: ETFPortfolio,
   targetAllocations: Record<string, number> = TARGET_ALLOCATIONS,
 ) {
+  const investedValue = getInvestedValue(portfolio);
   return Object.entries(targetAllocations).map(([symbol, targetWeight]) => {
     const currentValue = portfolio.positions[symbol] || 0;
     const currentWeight =
-      portfolio.totalValue > 0 ? currentValue / portfolio.totalValue : 0;
+      investedValue > 0 ? currentValue / investedValue : 0;
     const deviation = currentWeight - targetWeight;
 
     return {

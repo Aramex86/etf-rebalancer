@@ -13,6 +13,7 @@ import {
   type PortfolioRulesTableRow,
 } from "@/shared/molecules/PortfolioRulesTableMolecule";
 import { PortfolioRule, ParsedPortfolio } from "@/entities/portfolio";
+import { getInvestedValue } from "@/entities/etf";
 import {
   fetchPortfolioRules,
   initializeDefaultRules,
@@ -45,14 +46,17 @@ function toTableRows(rules: EditableRule[]): PortfolioRulesTableRow[] {
 function toTablePositions(
   portfolio: ParsedPortfolio | null | undefined,
 ): Record<string, PortfolioRulesTablePosition> | undefined {
-  if (!portfolio || portfolio.totalValue <= 0) return undefined;
+  if (!portfolio) return undefined;
+  // Weights are measured against ETF holdings only (cash excluded).
+  const investedValue = getInvestedValue(portfolio);
+  if (investedValue <= 0) return undefined;
 
   return Object.fromEntries(
     Object.entries(portfolio.positions).map(([symbol, value]) => [
       symbol,
       {
         value,
-        weight: value / portfolio.totalValue,
+        weight: value / investedValue,
       },
     ]),
   );
